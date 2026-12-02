@@ -48,19 +48,19 @@ public class Order {
     @Column(nullable = false, columnDefinition = "text")
     private String deliveryAddress;
 
-    @Column(nullable = false, columnDefinition = "numeric")
+    @Column(nullable = false, precision = 9, scale = 6)
     private BigDecimal pickupLatitude;
 
-    @Column(nullable = false, columnDefinition = "numeric")
+    @Column(nullable = false, precision = 9, scale = 6)
     private BigDecimal pickupLongitude;
 
-    @Column(nullable = false, columnDefinition = "numeric")
+    @Column(nullable = false, precision = 9, scale = 6)
     private BigDecimal deliveryLatitude;
 
-    @Column(nullable = false, columnDefinition = "numeric")
+    @Column(nullable = false, precision = 9, scale = 6)
     private BigDecimal deliveryLongitude;
 
-    @Column(nullable = false, columnDefinition = "numeric")
+    @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal price;
 
     @Column(nullable = false, columnDefinition = "text")
