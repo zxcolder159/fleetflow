@@ -30,7 +30,6 @@ public class OrderStatusHistory {
     private Order order;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
     private OrderStatus previousStatus;
 
     @Enumerated(EnumType.STRING)
