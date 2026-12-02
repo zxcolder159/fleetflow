@@ -1,7 +1,8 @@
 package com.fleetflow.order;
 
-import com.fleetflow.order.entity.Order;
-import com.fleetflow.order.entity.OrderStatusHistory;
+import com.fleetflow.order.dto.request.CreateOrderRequest;
+import com.fleetflow.order.dto.request.UpdateOrderStatusRequest;
+import com.fleetflow.order.dto.response.OrderStatusHistoryResponse;
 import com.fleetflow.order.enums.OrderStatus;
 import com.fleetflow.order.exception.ResourseNotFoundException;
 import com.fleetflow.order.service.OrderService;
@@ -19,12 +20,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -60,18 +64,38 @@ class OrderServiceApplicationTest {
             var orders = context.getBean(OrderService.class);
             var historyService = context.getBean(OrderStatusHistoryService.class);
 
-            var order = orders.createOrder(newOrder());
-            var otherOrder = orders.createOrder(newOrder());
-            orders.updateOrderStatus(order.getId(), OrderStatus.PAID, " ");
-            orders.updateOrderStatus(otherOrder.getId(), OrderStatus.CANCELLED, "Customer cancelled");
+            var request = newOrderRequest();
+            var order = orders.createOrder(request);
+            var otherOrder = orders.createOrder(newOrderRequest());
+            var updated = orders.updateOrderStatus(order.id(), new UpdateOrderStatusRequest(OrderStatus.PAID, " "));
+            orders.updateOrderStatus(
+                    otherOrder.id(), new UpdateOrderStatusRequest(OrderStatus.CANCELLED, "Customer cancelled"));
 
-            var history = historyService.getHistoryByOrderId(order.getId());
+            assertEquals(request.customerId(), order.customerId());
+            assertEquals(request.price(), order.price());
+            assertEquals(OrderStatus.CREATED, order.status());
+            assertNotNull(order.createdAt());
+            assertNotNull(order.updatedAt());
+            assertNotNull(order.version());
+            assertEquals(OrderStatus.PAID, updated.status());
+            assertTrue(updated.version() > order.version());
+            assertEquals(updated.version(), orders.getOrderById(order.id()).version());
+
+            var firstPage = PageRequest.of(0, 1, Sort.by("id"));
+            var allOrders = orders.getAllOrders(firstPage);
+            assertTrue(allOrders.hasNext());
+            assertEquals(order.id(), allOrders.getContent().getFirst().id());
+            assertEquals(order.id(), orders.getOrdersByCustomerId(order.customerId(), firstPage).getContent().getFirst().id());
+            assertEquals(order.id(), orders.getOrdersByStatus(OrderStatus.PAID, firstPage).getContent().getFirst().id());
+
+            var history = historyService.getHistoryByOrderId(order.id());
             assertEquals(List.of(OrderStatus.CREATED, OrderStatus.PAID),
-                    history.stream().map(OrderStatusHistory::getNewStatus).toList());
-            assertNull(history.getFirst().getPreviousStatus());
-            assertEquals(OrderStatus.CREATED, history.getLast().getPreviousStatus());
-            assertEquals("Status updated to PAID", history.getLast().getReason());
-            assertEquals(history.getLast().getId(), historyService.getLatestHistoryByOrderId(order.getId()).getId());
+                    history.stream().map(OrderStatusHistoryResponse::newStatus).toList());
+            assertNull(history.getFirst().previousStatus());
+            assertEquals(OrderStatus.CREATED, history.getLast().previousStatus());
+            assertEquals("Status updated to PAID", history.getLast().reason());
+            assertEquals(order.id(), history.getLast().orderId());
+            assertEquals(history.getLast(), historyService.getLatestHistoryByOrderId(order.id()));
 
             assertTrue(historyService.getHistoryByOrderId(Long.MAX_VALUE).isEmpty());
             assertThrows(ResourseNotFoundException.class, () -> historyService.getLatestHistoryByOrderId(Long.MAX_VALUE));
@@ -89,18 +113,18 @@ class OrderServiceApplicationTest {
                 "--spring.data.redis.port=" + REDIS.getFirstMappedPort());
     }
 
-    private Order newOrder() {
-        return Order.builder()
-                .customerId(UUID.randomUUID())
-                .pickupAddress("Warehouse")
-                .deliveryAddress("Office")
-                .pickupLatitude(new BigDecimal("55.0302"))
-                .pickupLongitude(new BigDecimal("82.9204"))
-                .deliveryLatitude(new BigDecimal("55.0322"))
-                .deliveryLongitude(new BigDecimal("82.9333"))
-                .price(new BigDecimal("250.00"))
-                .currency("RUB")
-                .description("Parcel")
-                .build();
+    private CreateOrderRequest newOrderRequest() {
+        return new CreateOrderRequest(
+                UUID.randomUUID(),
+                null,
+                "Warehouse",
+                "Office",
+                new BigDecimal("55.0302"),
+                new BigDecimal("82.9204"),
+                new BigDecimal("55.0322"),
+                new BigDecimal("82.9333"),
+                new BigDecimal("250.00"),
+                "RUB",
+                "Parcel");
     }
 }

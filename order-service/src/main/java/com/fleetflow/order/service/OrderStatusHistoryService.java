@@ -1,9 +1,10 @@
 package com.fleetflow.order.service;
 
+import com.fleetflow.order.dto.response.OrderStatusHistoryResponse;
 import com.fleetflow.order.entity.Order;
-import com.fleetflow.order.entity.OrderStatusHistory;
 import com.fleetflow.order.enums.OrderStatus;
 import com.fleetflow.order.exception.ResourseNotFoundException;
+import com.fleetflow.order.mapper.OrderStatusHistoryMapper;
 import com.fleetflow.order.repository.OrderStatusHistoryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,30 +17,24 @@ import java.util.List;
 public class OrderStatusHistoryService {
 
     private final OrderStatusHistoryRepository orderStatusHistoryRepository;
+    private final OrderStatusHistoryMapper orderStatusHistoryMapper;
 
     @Transactional
-    public OrderStatusHistory saveHistory(
-        Order order,
-        OrderStatus previousStatus,
-        OrderStatus newStatus,
-        String reason) {
-        OrderStatusHistory history = OrderStatusHistory.builder()
-            .order(order)
-            .previousStatus(previousStatus)
-            .newStatus(newStatus)
-            .reason(reason != null && !reason.isBlank() ? reason : "Status updated to " + newStatus)
-            .build();
-        return orderStatusHistoryRepository.save(history);
+    void saveHistory(Order order, OrderStatus previousStatus, OrderStatus newStatus, String reason) {
+        String historyReason = reason != null && !reason.isBlank() ? reason : "Status updated to " + newStatus;
+        orderStatusHistoryRepository.save(orderStatusHistoryMapper.toEntity(order, previousStatus, newStatus, historyReason));
     }
 
     @Transactional(readOnly = true)
-    public List<OrderStatusHistory> getHistoryByOrderId(Long orderId) {
-        return orderStatusHistoryRepository.findAllByOrder_IdOrderByCreatedAtAscIdAsc(orderId);
+    public List<OrderStatusHistoryResponse> getHistoryByOrderId(Long orderId) {
+        return orderStatusHistoryMapper.toResponses(
+                orderStatusHistoryRepository.findAllByOrder_IdOrderByCreatedAtAscIdAsc(orderId));
     }
 
     @Transactional(readOnly = true)
-    public OrderStatusHistory getLatestHistoryByOrderId(Long orderId) {
+    public OrderStatusHistoryResponse getLatestHistoryByOrderId(Long orderId) {
         return orderStatusHistoryRepository.findFirstByOrder_IdOrderByCreatedAtDescIdDesc(orderId)
-            .orElseThrow(() -> new ResourseNotFoundException("No status history for order with id: " + orderId));
+                .map(orderStatusHistoryMapper::toResponse)
+                .orElseThrow(() -> new ResourseNotFoundException("No status history for order with id: " + orderId));
     }
 }
