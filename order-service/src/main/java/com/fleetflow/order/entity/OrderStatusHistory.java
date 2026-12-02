@@ -12,6 +12,10 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Запись об установке статуса для конкретного заказа.
+ * У первой записи, соответствующей созданию заказа, предыдущий статус отсутствует.
+ */
 @Entity
 @Table(name = "order_status_history")
 @Getter

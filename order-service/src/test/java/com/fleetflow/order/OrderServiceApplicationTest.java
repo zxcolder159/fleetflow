@@ -5,6 +5,8 @@ import com.fleetflow.order.dto.request.UpdateOrderStatusRequest;
 import com.fleetflow.order.dto.response.OrderStatusHistoryResponse;
 import com.fleetflow.order.enums.OrderStatus;
 import com.fleetflow.order.exception.ResourceNotFoundException;
+import com.fleetflow.order.mapper.OrderMapper;
+import com.fleetflow.order.repository.OrderRepository;
 import com.fleetflow.order.service.OrderService;
 import com.fleetflow.order.service.OrderStatusHistoryService;
 
@@ -24,8 +26,12 @@ import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -209,6 +215,52 @@ class OrderServiceApplicationTest {
             assertEquals(404, send(client, "GET", missing + "/history", null).statusCode());
             assertEquals(404, send(client, "GET", missing + "/history/latest", null).statusCode());
             assertEquals(404, send(client, "PATCH", missing + "/cancel", null).statusCode());
+        }
+    }
+
+    @Test
+    void rollsBackTheStatusAndHistoryOfAStaleUpdate() {
+        try (var context = startOrderService()) {
+            var orders = context.getBean(OrderService.class);
+            var history = context.getBean(OrderStatusHistoryService.class);
+            var repository = context.getBean(OrderRepository.class);
+            var transactionManager = context.getBean(PlatformTransactionManager.class);
+            var staleTransaction = new TransactionTemplate(transactionManager);
+            var concurrentTransaction = new TransactionTemplate(transactionManager);
+            concurrentTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            var order = orders.createOrder(newOrderRequest());
+
+            assertThrows(OptimisticLockingFailureException.class,
+                    () -> staleTransaction.executeWithoutResult(ignored -> {
+                        var snapshot = repository.getOrderById(order.id()).orElseThrow();
+                        assertEquals(OrderStatus.CREATED, snapshot.getStatus());
+
+                        // Отдельная транзакция фиксирует изменение после чтения исходной версии.
+                        concurrentTransaction.executeWithoutResult(other -> orders.updateOrderStatus(order.id(),
+                                new UpdateOrderStatusRequest(OrderStatus.PAYMENT_FAILED, "Payment declined")));
+                        orders.cancelOrder(order.id(), "Cancellation based on an outdated version");
+                    }));
+
+            var persisted = orders.getOrderById(order.id());
+            assertEquals(OrderStatus.PAYMENT_FAILED, persisted.status());
+            assertEquals(order.version() + 1, persisted.version());
+            assertEquals(List.of(OrderStatus.CREATED, OrderStatus.PAYMENT_FAILED),
+                    history.getHistoryByOrderId(order.id()).stream()
+                            .map(OrderStatusHistoryResponse::newStatus)
+                            .toList());
+        }
+    }
+
+    @Test
+    void returnsEmptyHistoryForAnExistingOrderWithoutEntries() {
+        try (var context = startOrderService()) {
+            var repository = context.getBean(OrderRepository.class);
+            var mapper = context.getBean(OrderMapper.class);
+            var history = context.getBean(OrderStatusHistoryService.class);
+            var order = repository.saveAndFlush(mapper.toEntity(newOrderRequest()));
+
+            assertTrue(history.getHistoryByOrderId(order.getId()).isEmpty());
+            assertThrows(ResourceNotFoundException.class, () -> history.getLatestHistoryByOrderId(order.getId()));
         }
     }
 
