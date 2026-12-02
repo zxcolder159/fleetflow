@@ -14,8 +14,6 @@ import java.util.UUID;
 public interface OrderRepository extends JpaRepository<Order, Long> {
     Optional<Order> getOrderById(Long id);
 
-    Page<Order> getAll(Pageable pageable);
-
     Page<Order> getOrdersByCustomerId(UUID customerId, Pageable pageable);
 
     Page<Order> getOrdersByStatus(OrderStatus status, Pageable pageable);
