@@ -59,8 +59,8 @@ class OrderServiceApplicationTest {
     }
 
     @Test
-    void recordsAndReadsStatusHistoryForTheRequestedOrder() {
-        try (var context = startOrderService()) {
+    void recordsAndReadsStatusHistoryForTheRequestedOrder() throws Exception {
+        try (var context = startOrderService(); var client = HttpClient.newHttpClient()) {
             var orders = context.getBean(OrderService.class);
             var historyService = context.getBean(OrderStatusHistoryService.class);
 
@@ -80,6 +80,16 @@ class OrderServiceApplicationTest {
             assertEquals(OrderStatus.PAID, updated.status());
             assertTrue(updated.version() > order.version());
             assertEquals(updated.version(), orders.getOrderById(order.id()).version());
+
+            int port = context.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
+            var getOrderRequest = HttpRequest.newBuilder(
+                            URI.create("http://127.0.0.1:" + port + "/api/v1/orders/" + order.id()))
+                    .timeout(Duration.ofSeconds(10))
+                    .GET()
+                    .build();
+            var response = client.send(getOrderRequest, HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, response.statusCode(), response.body());
+            assertTrue(response.body().contains(order.customerId().toString()), response.body());
 
             var firstPage = PageRequest.of(0, 1, Sort.by("id"));
             var allOrders = orders.getAllOrders(firstPage);
