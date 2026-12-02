@@ -23,6 +23,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Сохраняемое состояние заказа с адресами отправления и доставки и текущим статусом.
+ * JPA проверяет версию записи при обновлении, чтобы обнаружить изменения другой транзакции.
+ */
 @Entity
 @Table(name = "orders")
 @Getter

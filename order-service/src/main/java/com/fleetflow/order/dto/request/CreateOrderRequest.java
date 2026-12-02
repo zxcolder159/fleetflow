@@ -11,6 +11,22 @@ import jakarta.validation.constraints.PositiveOrZero;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+/**
+ * Входные данные для создания заказа. Идентификатор и начальный статус назначает сервис.
+ * Координаты передаются в десятичных градусах с точностью до шести знаков.
+ *
+ * @param customerId идентификатор клиента
+ * @param courierId идентификатор курьера, если он уже известен
+ * @param pickupAddress адрес отправления
+ * @param deliveryAddress адрес доставки
+ * @param pickupLatitude широта точки отправления
+ * @param pickupLongitude долгота точки отправления
+ * @param deliveryLatitude широта точки доставки
+ * @param deliveryLongitude долгота точки доставки
+ * @param price неотрицательная стоимость с точностью до двух знаков после запятой
+ * @param currency трёхбуквенный код валюты в верхнем регистре, например {@code RUB}
+ * @param description описание отправления
+ */
 public record CreateOrderRequest(
         @NotNull UUID customerId,
         UUID courierId,
