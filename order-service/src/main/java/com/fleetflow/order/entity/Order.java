@@ -69,9 +69,10 @@ public class Order {
     @Column(nullable = false, columnDefinition = "text")
     private String description;
 
+    @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private OrderStatus status;
+    private OrderStatus status = OrderStatus.CREATED;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)

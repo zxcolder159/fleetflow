@@ -6,5 +6,6 @@ public enum OrderStatus {
     COURIER_ASSIGNED,
     PICKED_UP,
     DELIVERED,
-    CANCELLED
+    CANCELLED,
+    PAYMENT_FAILED
 }
