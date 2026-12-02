@@ -1,0 +1,7 @@
+springBoot {
+    mainClass = 'com.fleetflow.order.OrderServiceApplication'
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+}

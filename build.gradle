@@ -1,0 +1,75 @@
+plugins {
+    id 'org.springframework.boot' version '4.2.0' apply false
+}
+
+subprojects {
+    apply plugin: 'java'
+    apply plugin: 'org.springframework.boot'
+
+    group = 'com.fleetflow'
+    version = '0.1.0'
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
+    }
+
+    repositories {
+        mavenCentral()
+    }
+
+    configurations {
+        testCompileOnly.extendsFrom(compileOnly)
+        testAnnotationProcessor.extendsFrom(annotationProcessor)
+    }
+
+    def springBootBom = org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES
+    def mapstructVersion = '1.6.3'
+
+    dependencies {
+        implementation platform(springBootBom)
+        annotationProcessor platform(springBootBom)
+
+        implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+        implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+        implementation 'org.springframework.boot:spring-boot-starter-kafka'
+        implementation 'org.springframework.boot:spring-boot-starter-validation'
+        implementation 'org.springframework.boot:spring-boot-starter-actuator'
+        implementation 'org.springframework.boot:spring-boot-starter-flyway'
+        implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
+        implementation "org.mapstruct:mapstruct:${mapstructVersion}"
+
+        runtimeOnly 'org.postgresql:postgresql'
+        runtimeOnly 'org.flywaydb:flyway-database-postgresql'
+
+        compileOnly 'org.projectlombok:lombok'
+        annotationProcessor 'org.projectlombok:lombok'
+        annotationProcessor 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
+        annotationProcessor "org.mapstruct:mapstruct-processor:${mapstructVersion}"
+
+        // Spring Boot manages JUnit 6 by default. Keep the requested JUnit 5 on the test classpaths.
+        testImplementation enforcedPlatform('org.junit:junit-bom:5.14.5')
+        testImplementation 'org.junit.jupiter:junit-jupiter'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+        testImplementation 'org.mockito:mockito-junit-jupiter'
+        testImplementation 'org.springframework.kafka:spring-kafka-test'
+        testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+        testImplementation 'org.testcontainers:testcontainers-postgresql'
+        testImplementation 'org.testcontainers:testcontainers-kafka'
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.compilerArgs.add('-parameters')
+    }
+
+    tasks.named('test') {
+        useJUnitPlatform()
+    }
+
+    tasks.named('bootRun') {
+        workingDir = rootProject.projectDir
+    }
+}
