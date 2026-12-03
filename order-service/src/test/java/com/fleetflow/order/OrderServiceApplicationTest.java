@@ -179,7 +179,9 @@ class OrderServiceApplicationTest {
             var secondPage = send(client, "GET", customerUrl + "?size=1&page=1&sort=price,desc", null);
             assertPage(firstPage, orderId, 0);
             assertPage(secondPage, secondId, 1);
-            assertEquals(400, send(client, "GET", ordersUrl + "?sort=doesNotExist", null).statusCode());
+            var invalidSort = send(client, "GET", ordersUrl + "?sort=doesNotExist", null);
+            assertEquals(400, invalidSort.statusCode(), invalidSort.body());
+            assertEquals("INVALID_SORT", JSON.readTree(invalidSort.body()).get("code").asString());
 
             String cancelUrl = orderUrl + "/cancel";
             String excessiveReason = JSON.createObjectNode().put("reason", "x".repeat(1001)).toString();
