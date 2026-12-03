@@ -5,6 +5,10 @@ server:
 spring:
   application:
     name: order-service
+  servlet:
+    encoding:
+      charset: UTF-8
+      force-response: true
   config:
     import: "optional:file:./.env[.properties]"
   datasource:
