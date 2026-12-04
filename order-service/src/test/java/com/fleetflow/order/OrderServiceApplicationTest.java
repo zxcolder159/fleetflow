@@ -15,6 +15,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -29,6 +30,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.MediaType;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -186,9 +188,10 @@ class OrderServiceApplicationTest {
             String cancelUrl = orderUrl + "/cancel";
             String excessiveReason = JSON.createObjectNode().put("reason", "x".repeat(1001)).toString();
             assertEquals(400, send(client, "PATCH", cancelUrl, excessiveReason).statusCode());
+            String reason = "Тестовая отмена через Postman";
             var cancelled = send(client, "PATCH", cancelUrl, """
-                    {"newStatus":"PAID","reason":"Customer cancellation"}
-                    """);
+                    {"newStatus":"PAID","reason":"%s"}
+                    """.formatted(reason));
             assertEquals(200, cancelled.statusCode(), cancelled.body());
             JsonNode cancelledOrder = JSON.readTree(cancelled.body());
             assertEquals("CANCELLED", cancelledOrder.get("status").asString());
@@ -198,12 +201,16 @@ class OrderServiceApplicationTest {
 
             var history = send(client, "GET", orderUrl + "/history", null);
             assertEquals(200, history.statusCode(), history.body());
-            assertEquals(2, JSON.readTree(history.body()).size());
+            var historyType = MediaType.parseMediaType(history.headers().firstValue("Content-Type").orElseThrow());
+            assertEquals(StandardCharsets.UTF_8, historyType.getCharset());
+            JsonNode entries = JSON.readTree(history.body());
+            assertEquals(2, entries.size());
+            assertEquals(reason, entries.get(1).get("reason").asString());
             var latest = send(client, "GET", orderUrl + "/history/latest", null);
             assertEquals(200, latest.statusCode(), latest.body());
             JsonNode lastStatus = JSON.readTree(latest.body());
             assertEquals("CANCELLED", lastStatus.get("newStatus").asString());
-            assertEquals("Customer cancellation", lastStatus.get("reason").asString());
+            assertEquals(reason, lastStatus.get("reason").asString());
 
             var service = context.getBean(OrderService.class);
             service.updateOrderStatus(secondId, new UpdateOrderStatusRequest(OrderStatus.PAID, null));
