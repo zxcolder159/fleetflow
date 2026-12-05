@@ -1,7 +1,9 @@
 package com.fleetflow.payment;
 
+import com.fleetflow.payment.dto.request.CreatePaymentRequest;
 import com.fleetflow.payment.entity.Payment;
 import com.fleetflow.payment.enums.PaymentStatus;
+import com.fleetflow.payment.mapper.PaymentMapper;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -45,32 +47,31 @@ class PaymentServiceApplicationTest {
     }
 
     @Test
-    void persistsPaymentWithItsInitialStatus() {
+    void mapsAndPersistsPaymentWithItsInitialStatus() {
         var amount = new BigDecimal("125.50");
         var customerId = UUID.randomUUID();
-        var payment = Payment.builder()
-                .orderId(42L)
-                .customerId(customerId)
-                .currency("RUB")
-                .amount(amount)
-                .build();
+        var request = new CreatePaymentRequest(42L, customerId, amount, "RUB");
 
         try (var context = startApplication()) {
+            var mapper = context.getBean(PaymentMapper.class);
             var factory = context.getBean(EntityManagerFactory.class);
+            var payment = mapper.toEntity(request);
 
             factory.runInTransaction(entityManager -> entityManager.persist(payment));
             assertNotNull(payment.getId());
             var saved = factory.callInTransaction(entityManager -> entityManager.find(Payment.class, payment.getId()));
 
             assertNotNull(saved);
-            assertEquals(42L, saved.getOrderId());
-            assertEquals(customerId, saved.getCustomerId());
-            assertEquals("RUB", saved.getCurrency());
-            assertEquals(amount, saved.getAmount());
-            assertEquals(PaymentStatus.PENDING, saved.getPaymentStatus());
-            assertNotNull(saved.getCreatedAt());
-            assertNotNull(saved.getUpdatedAt());
-            assertEquals(0L, saved.getVersion());
+            var response = mapper.toResponse(saved);
+            assertEquals(payment.getId(), response.id());
+            assertEquals(request.orderId(), response.orderId());
+            assertEquals(customerId, response.customerId());
+            assertEquals(request.currency(), response.currency());
+            assertEquals(amount, response.amount());
+            assertEquals(PaymentStatus.PENDING, response.paymentStatus());
+            assertNotNull(response.createdAt());
+            assertNotNull(response.updatedAt());
+            assertEquals(0L, response.version());
         }
     }
 
