@@ -25,6 +25,12 @@ spring:
     consumer:
       group-id: ${PAYMENT_KAFKA_CONSUMER_GROUP:payment-service}
 
+payment:
+  mock-gateway:
+    success-percent: 90
+    min-delay-ms: 2000
+    max-delay-ms: 5000
+
 management:
   endpoints:
     web:
